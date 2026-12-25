@@ -18,7 +18,7 @@ Extras (extras.py): landmark smoothing (--no_smooth to disable) and a saved sess
 (--no_log to disable, --log_dir to choose the folder).
 
 Mid-rep voice cues (--no_midrep to disable) and a standing calibration at start-up
-(--no_calibrate to skip; press c to recalibrate).
+(--no_calibrate to skip; press c to recalibrate). Videos are not calibrated.
 
 Pose model: the exercise models were trained on BlazePose 'heavy' landmarks, so the app uses --pose_variant heavy
 by default. 'full' or 'lite' run faster but feed the classifier slightly different landmarks.
@@ -432,7 +432,8 @@ def main():
     speaker = Speaker(enabled=not args.no_sound, rate=args.voice_rate)
     midrep = None if args.no_midrep else extras.MidRepMonitor(speaker)
     coach = CueManager(speaker, count_reps=not args.no_count, mid=midrep)
-    calib = None if args.no_calibrate else extras.Calibrator(speaker)
+    # A recording rarely starts with somebody standing still, and waiting for that skips its first 30 seconds.
+    calib = None if args.no_calibrate or args.video else extras.Calibrator(speaker)
     backend = core.PoseBackend(model_path=args.pose_model, variant=args.pose_variant)
     print(f"[pose] BlazePose variant: {args.pose_variant}")
     smoother = None if args.no_smooth else extras.LandmarkSmoother()

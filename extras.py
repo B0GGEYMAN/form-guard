@@ -57,13 +57,13 @@ class LandmarkSmoother:
 class SessionLogger:
     def __init__(self, out_dir="sessions"):
         self.out_dir = out_dir
-        self.start = time.time()
+        self.t = 0.0                         # session time in seconds (of the video, if one is analysed)
         self.reps = []                       # dicts: t, exercise, rep, good, faults
         self.last_ex, self.last_reps = None, 0
 
-    def update(self, status, t=None):
-        """Call once per frame with engine.status()."""
-        t = (time.time() - self.start) if t is None else t
+    def update(self, status, t):
+        """Call once per frame with engine.status() and the session time."""
+        self.t = t
         ex, n = status["exercise"], status["reps"]
         if ex != self.last_ex:
             self.last_ex, self.last_reps = ex, n
@@ -86,7 +86,7 @@ class SessionLogger:
             d["reps"] += 1
             d["good"] += int(r["good"])
         faults = Counter(f for r in self.reps for f in r["faults"])
-        return dict(duration_s=round(time.time() - self.start, 1), total_reps=total, good_reps=good,
+        return dict(duration_s=round(self.t, 1), total_reps=total, good_reps=good,
                     good_pct=round(100 * good / total, 1) if total else None,
                     per_exercise=per_ex, common_faults=faults.most_common(3))
 
