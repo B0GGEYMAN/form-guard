@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+# Data and trained models are too large for the repository
+mendeley_videos/
+landmarks.csv
+labels.csv
+outputs/
+*.keras
+*.task
+*.zip
