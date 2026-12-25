@@ -178,6 +178,8 @@ class LiveEngine:
                 self.feedback, self.p_good = [], None
             elif name == self.exercise:
                 self.confidence = conf
+        else:
+            self.candidate, self.candidate_runs = None, 0               # the runs must be consecutive
         g = self.pred.good_prob(window, self.exercise) if self.exercise else None
         if g is not None:
             self.p_good = g if self.p_good is None else 0.7 * self.p_good + 0.3 * g
