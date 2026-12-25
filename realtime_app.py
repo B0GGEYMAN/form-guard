@@ -54,8 +54,12 @@ class Predictor:
     MIN_MASS = 0.40    # if the model puts < 40% of its probability on the allowed exercises -> "unknown"
 
     def __init__(self, models_dir, allowed=None, use_form_model=False):
+        meta_path = os.path.join(models_dir, "model_meta.json")
+        if not os.path.exists(meta_path):
+            raise SystemExit(f"No trained models in '{models_dir}'. Make them with form_guard_training.ipynb "
+                             f"and pass their folder with --models_dir (see README.md).")
         import tensorflow as tf
-        with open(os.path.join(models_dir, "model_meta.json")) as f:
+        with open(meta_path) as f:
             self.meta = json.load(f)
         classes = self.meta["exercise_classes"]
         print("Model classes:", classes)
