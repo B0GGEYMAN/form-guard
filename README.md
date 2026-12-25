@@ -101,7 +101,9 @@ Other keys: `r` sets the rep counter to zero, `c` calibrates again.
 
 Rep counting and form checks are fixed rules on joint angles, in `EXERCISE_RULES` in `core.py`. `low` and `high` decide what counts as a rep. The `checks` decide whether it was a good one. The angles are starting points and were not measured against a trainer's judgement.
 
-A check on how far you moved can only fail if it asks for more than `low` or `high` does. Six checks ask for the same, so they never speak: "Lower fully between reps" for pull-ups, and one each for bicep curls, shoulder presses, triceps extensions, bent-over rows and side bends. Use recordings of real reps to choose better values.
+A rep counts a little before it is good enough, so that a shallow one is counted and then corrected. If you change a value, keep that gap: a check that asks for no more than `low` or `high` can never fail. The tests catch this. Use recordings of real reps to choose better values.
+
+A pull-up only counts once the arms are nearly straight again (140 degrees), so there is no separate tip for that.
 
 ## Tests
 

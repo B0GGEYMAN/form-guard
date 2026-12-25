@@ -138,7 +138,6 @@ SHORT_CUES = {                                   # short phrases are easier to f
     "Keep hips in line - do not sag or pike": "Keep hips in line",
     "Come up higher - curl your torso toward your knees": "Come up higher",
     "Pull higher - chin over the bar": "Pull higher",
-    "Lower fully between reps (arms nearly straight)": "Lower fully",
 }
 
 

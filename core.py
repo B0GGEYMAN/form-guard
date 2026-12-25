@@ -236,7 +236,8 @@ def parse_video_path(rel_path):
 # ranges. Tune them with real footage (see README -> "Tuning the rules").
 #
 # NOTE: low/high (rep detection) are deliberately more lenient than the form `checks`,
-#       so a shallow rep is still COUNTED but then flagged ("Go deeper").
+#       so a shallow rep is still COUNTED but then flagged ("Go deeper"). With equal limits
+#       the check could never fail; tests/test_app.py makes sure that each one can.
 # signal  : derived signal used to count reps
 # mode    : "valley" = a rep is a dip below `low` followed by recovery above `high`
 #           "peak"   = a rep is a rise above `high` followed by a drop below `low`
@@ -255,29 +256,29 @@ EXERCISE_RULES = {
         ("hip_avg", "min", "<=", 70, "Come up higher - curl your torso toward your knees"),
     ]),
     "pull_up": dict(signal="elbow_avg", mode="valley", low=115, high=140, checks=[
+        # Hanging with nearly straight arms needs no check: a rep only ends once the elbows pass `high`.
         ("elbow_avg", "min", "<=", 100, "Pull higher - chin over the bar"),
-        ("elbow_avg", "max", ">=", 140, "Lower fully between reps (arms nearly straight)"),
     ]),
     "jumping_jack": dict(signal="shoulder_avg", mode="peak", low=60, high=95, checks=[
         ("shoulder_avg", "max", ">=", 100, "Raise your arms higher overhead"),
     ]),
-    "bicep_curl": dict(signal="elbow_avg", mode="valley", low=70, high=130, checks=[
+    "bicep_curl": dict(signal="elbow_avg", mode="valley", low=85, high=130, checks=[
         ("elbow_avg", "min", "<=", 70, "Curl all the way up"),
         ("shoulder_avg", "max", "<=", 40, "Keep your elbows pinned to your sides"),
         ("trunk_incline", "max", "<=", 20, "Do not swing your body - stay upright"),
     ]),
-    "shoulder_press": dict(signal="elbow_avg", mode="peak", low=100, high=155, checks=[
+    "shoulder_press": dict(signal="elbow_avg", mode="peak", low=100, high=140, checks=[
         ("elbow_avg", "max", ">=", 155, "Press all the way up until arms are straight"),
         ("trunk_incline", "max", "<=", 20, "Do not lean back - brace your core"),
     ]),
-    "triceps_extension": dict(signal="elbow_avg", mode="peak", low=80, high=150, checks=[
+    "triceps_extension": dict(signal="elbow_avg", mode="peak", low=80, high=135, checks=[
         ("elbow_avg", "max", ">=", 150, "Extend your arms fully overhead"),
     ]),
-    "bent_over_row": dict(signal="elbow_avg", mode="valley", low=100, high=150, checks=[
+    "bent_over_row": dict(signal="elbow_avg", mode="valley", low=115, high=150, checks=[
         ("elbow_avg", "min", "<=", 100, "Pull the weight higher toward your torso"),
         ("trunk_incline", "min", ">=", 25, "Hinge forward at the hips - keep your back flat"),
     ]),
-    "side_bend": dict(signal="trunk_incline", mode="peak", low=8, high=18, checks=[
+    "side_bend": dict(signal="trunk_incline", mode="peak", low=8, high=14, checks=[
         ("trunk_incline", "max", ">=", 18, "Bend further to the side"),
     ]),
 }

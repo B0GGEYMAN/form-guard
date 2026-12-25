@@ -224,3 +224,52 @@ def test_calibration_needs_a_still_person_and_shifts_the_lean_limit():
     rule = extras.make_rule_adjuster(calibration.baseline)(core.EXERCISE_RULES["squat"])
     assert rule["checks"][1][3] == pytest.approx(69, abs=0.1)
     assert core.EXERCISE_RULES["squat"]["checks"][1][3] == 60
+
+
+# --- every form check can fail -------------------------------------------------------------
+
+def sweep(exercise):
+    """Slow reps of every depth and posture: the messages that at least one counted rep triggers."""
+    rule, seen = core.EXERCISE_RULES[exercise], set()
+    signal_columns = [i for i, n in enumerate(core.FEATURE_NAMES)
+                      if n == rule["signal"] or n.endswith(rule["signal"].replace("_avg", "_angle"))]
+    rest, middle = (175, rule["low"]) if rule["mode"] == "valley" else (0, rule["high"])
+    for turn in np.linspace(middle - 30, middle + 30, 61):
+        for posture in (0, 90, 180):
+            tracker = core.RepTracker(exercise)
+            for i in range(121):
+                vector = np.full(core.N_FEATURES, float(posture))
+                vector[signal_columns] = rest + (turn - rest) * (0.5 - 0.5 * np.cos(2 * np.pi * i / 60))
+                if tracker.update(vector):
+                    seen.update(tracker.last_feedback)
+    return seen
+
+
+@pytest.mark.parametrize("exercise", core.EXERCISE_RULES)
+def test_every_form_check_can_fail(exercise):
+    """A check that asks for no more than what counts as a rep would never speak."""
+    assert sweep(exercise) == {check[-1] for check in core.EXERCISE_RULES[exercise]["checks"]}
+
+
+# --- downloads and speech ------------------------------------------------------------------
+
+def test_a_changed_pose_model_is_refused(monkeypatch, tmp_path):
+    import urllib.request
+    monkeypatch.setattr(urllib.request, "urlretrieve", lambda url, path: Path(path).write_bytes(b"not the model"))
+    with pytest.raises(RuntimeError, match="SHA-256"):
+        core.ensure_pose_model("heavy", cache_dir=tmp_path)
+    assert list(tmp_path.iterdir()) == []
+    (tmp_path / "pose_landmarker_heavy.task").write_bytes(b"swapped later")
+    with pytest.raises(RuntimeError, match="SHA-256"):
+        core.ensure_pose_model("heavy", cache_dir=tmp_path)
+
+
+def test_spoken_text_is_never_part_of_a_command(monkeypatch):
+    import subprocess
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda command, **options: calls.append((command, options)))
+    text = "squat\u2019); Remove-Item x; (\u2019"  # PowerShell also ends a string at a curly quote
+    app.Speaker(enabled=False)._speak_powershell(text)
+    command, options = calls[0]
+    assert not any("Remove-Item" in part for part in command)
+    assert options["env"]["FORM_GUARD_TEXT"] == text
