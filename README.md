@@ -55,7 +55,7 @@ The notebook is written for Google Colab with a GPU.
 1. In Google Drive, create `MyDrive/exercise_project/` and put in it `core.py`, `realtime_app.py`, `landmarks.csv`, `labels.csv` and the extracted Mendeley dataset. Keep the dataset folder's own name, because the notebook looks for a folder that starts with `A Multi-View Raw Video Dataset`.
 2. Open `form_guard_training.ipynb` in Colab and choose a GPU runtime.
 3. Change settings in section 2 only, for example `MAX_VIDEOS = 30` for a quick test.
-4. Run the cells in order. On a first run, skip the bundling cell just before section 11. It needs the models that section 11 saves, and section 11 makes the same bundle. If `core.py` or `realtime_app.py` is not in Drive, section 2 asks for it.
+4. Choose *Run all*. If `core.py` or `realtime_app.py` is not in Drive, section 2 asks for it.
 
 Reading poses from the videos is the slow part. The results are saved to Drive, so a disconnected session can carry on where it stopped.
 
