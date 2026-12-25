@@ -262,11 +262,11 @@ class Speaker:
     def _speak_powershell(self, text):
         import subprocess
         rate = max(-10, min(10, round((self.rate - 175) / 15)))
-        safe = text.replace("'", "''")
         cmd = ("Add-Type -AssemblyName System.Speech; "
                "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-               f"$s.Rate = {rate}; $s.Speak('{safe}')")
+               f"$s.Rate = {rate}; $s.Speak($env:FORM_GUARD_TEXT)")      # as data, never as part of the command
         subprocess.run(["powershell", "-NoProfile", "-Command", cmd], check=True,
+                       env={**os.environ, "FORM_GUARD_TEXT": text},
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
     @staticmethod
