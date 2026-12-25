@@ -54,14 +54,16 @@ The notebook is written for Google Colab with a GPU.
 
 1. In Google Drive, create `MyDrive/exercise_project/` and put in it `core.py`, `realtime_app.py`, `landmarks.csv`, `labels.csv` and the extracted Mendeley dataset. Keep the dataset folder's own name, because the notebook looks for a folder that starts with `A Multi-View Raw Video Dataset`.
 2. Open `form_guard_training.ipynb` in Colab and choose a GPU runtime.
-3. Change settings in section 2 only, for example `MAX_VIDEOS = 30` for a quick test.
+3. Change settings in section 2 only.
 4. Choose *Run all*. If `core.py` or `realtime_app.py` is not in Drive, section 2 asks for it.
 
 Reading poses from the videos is the slow part. The results are saved to Drive, so a disconnected session can carry on where it stopped.
 
-Each `POSE_VARIANT` has its own folder of saved poses. If `core.py` changes, section 5 stops and tells you which folder to delete, so old and new features are never mixed. It cannot check a folder made before this rule was added. It assumes that folder matches the `core.py` in use the first time you run it.
+Each `POSE_VARIANT` has its own folder of saved poses. If `core.py` changes, section 5 stops and tells you which folder to delete, so old and new features are not mixed. It cannot check a folder made before this rule was added. It assumes that folder matches the `core.py` in use the first time you run it.
 
 A video that cannot be read, or in which no pose is found, is left out of that run and tried again on the next one.
+
+The saved outputs come from a run made before the latest code fixes. At the default settings those fixes do not change the features, the split or the models. The split check at the end of section 7 is new, so it has no output yet.
 
 ## Run the live app
 
@@ -77,7 +79,10 @@ Add `--video clip.mp4` to try it on a recording.
 ## Limits
 
 - Scores are per 2-second window, not per workout, and come from recorded clips, not live webcam use.
-- They come from one split of the data with one random seed.
+- Windows from one clip are very alike, so 23,751 test windows count as far fewer separate examples. Next step: take a majority vote over each clip and score the clips.
+- The scores come from one split of the data with one random seed. The split is random by person or clip and does not balance the exercises. Next step: use `StratifiedGroupKFold` from scikit-learn and train again.
+- Frames with missing pose values are dropped and the rest are joined, so a window can cover more than 2 seconds. Next step: cut windows only inside unbroken runs of frames and train again.
+- The saved run did not record its package versions, and `requirements.txt` does not fix them. Next step: note the versions the next time the notebook is run.
 - This is not medical or training advice.
 
 ## Data credit
