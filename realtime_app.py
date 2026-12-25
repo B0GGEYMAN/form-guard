@@ -24,7 +24,7 @@ Pose model: the exercise models were trained on BlazePose 'heavy' landmarks, so 
 by default. 'full' or 'lite' run faster but feed the classifier slightly different landmarks.
 The learned form score is hidden unless --form_model is given; form feedback comes from the rule checks.
 
-Keys: q = quit, r = reset rep counter, c = recalibrate.
+Keys: q = quit, r = reset rep counter, c = recalibrate. Ctrl+C in the terminal also quits and saves.
 
 Pipeline: webcam -> BlazePose world landmarks -> core.features_from_xyz -> sliding window
           -> exercise classifier -> (form-quality classifier + rule checks) -> overlay
@@ -33,6 +33,7 @@ import argparse
 import json
 import os
 import queue
+import signal
 import threading
 import time
 from collections import deque
@@ -447,7 +448,16 @@ def main():
         src_fps = 30.0
     writer, written, frame_idx, t0, fps_t, fps = None, 0, 0, time.time(), time.time(), 0.0
 
-    while True:
+    # Ctrl+C ends the session like q does, so that the summary and the video are saved. It is the only way
+    # to stop a webcam session with --no_display. A second Ctrl+C works as usual.
+    stop, usual = [], signal.getsignal(signal.SIGINT)
+
+    def on_ctrl_c(*_):
+        stop.append(True)
+        signal.signal(signal.SIGINT, usual)
+    signal.signal(signal.SIGINT, on_ctrl_c)
+
+    while not stop:
         ok, frame = cap.read()
         if not ok:
             break
@@ -501,6 +511,7 @@ def main():
             if k == ord("c"):
                 calib = extras.Calibrator(speaker)
 
+    signal.signal(signal.SIGINT, usual)
     cap.release()
     if writer:
         writer.release()
