@@ -236,7 +236,8 @@ def parse_video_path(rel_path):
 # ranges. Tune them with real footage (see README -> "Tuning the rules").
 #
 # NOTE: low/high (rep detection) are deliberately more lenient than the form `checks`,
-#       so a shallow rep is still COUNTED but then flagged ("Go deeper").
+#       so a shallow rep is still COUNTED but then flagged ("Go deeper"). With equal limits
+#       the check could never fail; tests/test_app.py makes sure that each one can.
 # signal  : derived signal used to count reps
 # mode    : "valley" = a rep is a dip below `low` followed by recovery above `high`
 #           "peak"   = a rep is a rise above `high` followed by a drop below `low`
@@ -255,29 +256,30 @@ EXERCISE_RULES = {
         ("hip_avg", "min", "<=", 70, "Come up higher - curl your torso toward your knees"),
     ]),
     "pull_up": dict(signal="elbow_avg", mode="valley", low=115, high=140, checks=[
+        # Hanging with nearly straight arms needs no check: a rep only ends once the elbows pass `high`.
         ("elbow_avg", "min", "<=", 100, "Pull higher - chin over the bar"),
-        ("elbow_avg", "max", ">=", 140, "Lower fully between reps (arms nearly straight)"),
     ]),
     "jumping_jack": dict(signal="shoulder_avg", mode="peak", low=60, high=95, checks=[
         ("shoulder_avg", "max", ">=", 100, "Raise your arms higher overhead"),
     ]),
-    "bicep_curl": dict(signal="elbow_avg", mode="valley", low=70, high=130, checks=[
+    "bicep_curl": dict(signal="elbow_avg", mode="valley", low=85, high=130, checks=[
         ("elbow_avg", "min", "<=", 70, "Curl all the way up"),
         ("shoulder_avg", "max", "<=", 40, "Keep your elbows pinned to your sides"),
         ("trunk_incline", "max", "<=", 20, "Do not swing your body - stay upright"),
     ]),
-    "shoulder_press": dict(signal="elbow_avg", mode="peak", low=100, high=155, checks=[
+    "shoulder_press": dict(signal="elbow_avg", mode="peak", low=100, high=140, checks=[
         ("elbow_avg", "max", ">=", 155, "Press all the way up until arms are straight"),
         ("trunk_incline", "max", "<=", 20, "Do not lean back - brace your core"),
     ]),
-    "triceps_extension": dict(signal="elbow_avg", mode="peak", low=80, high=150, checks=[
+    "triceps_extension": dict(signal="elbow_avg", mode="peak", low=80, high=135, checks=[
         ("elbow_avg", "max", ">=", 150, "Extend your arms fully overhead"),
     ]),
-    "bent_over_row": dict(signal="elbow_avg", mode="valley", low=100, high=150, checks=[
+    "bent_over_row": dict(signal="elbow_avg", mode="valley", low=115, high=150, checks=[
+        # Both arms together: the angle is the average, so a one-arm row looks like a shallow one.
         ("elbow_avg", "min", "<=", 100, "Pull the weight higher toward your torso"),
         ("trunk_incline", "min", ">=", 25, "Hinge forward at the hips - keep your back flat"),
     ]),
-    "side_bend": dict(signal="trunk_incline", mode="peak", low=8, high=18, checks=[
+    "side_bend": dict(signal="trunk_incline", mode="peak", low=8, high=16, checks=[
         ("trunk_incline", "max", ">=", 18, "Bend further to the side"),
     ]),
 }
@@ -352,7 +354,13 @@ class RepTracker:
 # only ship the "Tasks" API (needs a .task model file, downloaded automatically
 # once).  Older releases only have `mp.solutions`.  This wrapper hides the difference.
 POSE_MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
-                  "pose_landmarker_{v}/float16/latest/pose_landmarker_{v}.task")
+                  "pose_landmarker_{v}/float16/1/pose_landmarker_{v}.task")
+# Version 1 as downloaded on 25 December 2026. A different file would give the classifier other landmarks.
+POSE_MODEL_SHA256 = {
+    "lite": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+    "full": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+    "heavy": "64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b",
+}
 
 POSE_CONNECTIONS = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16), (11, 23), (12, 24),
                     (23, 24), (23, 25), (25, 27), (24, 26), (26, 28), (27, 29), (29, 31),
@@ -362,22 +370,32 @@ _KEY_JOINTS = [IDX[n] for n in ("left_shoulder", "right_shoulder", "left_hip", "
 
 
 def ensure_pose_model(variant="full", cache_dir=None):
-    """Download the BlazePose .task file once (variant: lite | full | heavy)."""
+    """Download the BlazePose .task file once (variant: lite | full | heavy) and check that it is the known one."""
+    import hashlib
     import os
     import urllib.request
+
+    def is_known(file):
+        with open(file, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest() == POSE_MODEL_SHA256[variant]
     cache_dir = cache_dir or os.path.join(os.path.expanduser("~"), ".cache", "blazepose")
     os.makedirs(cache_dir, exist_ok=True)
     path = os.path.join(cache_dir, f"pose_landmarker_{variant}.task")
-    if not os.path.exists(path):
+    if not os.path.exists(path) or not is_known(path):
         url = POSE_MODEL_URL.format(v=variant)
         print(f"Downloading BlazePose model ({variant}) ...")
+        part = f"{path}.{os.getpid()}.part"                      # two apps may start at the same time
         try:
-            urllib.request.urlretrieve(url, path + ".part")
-            os.replace(path + ".part", path)
+            urllib.request.urlretrieve(url, part)
         except Exception as e:                                   # pragma: no cover
             raise RuntimeError(
                 f"Could not download the BlazePose model from {url}\n"
                 f"({e}). Download it manually and pass its path via model_path=.") from e
+        if not is_known(part):
+            os.remove(part)
+            raise RuntimeError(f"The BlazePose model from {url} is not the file this app was tested with "
+                               "(its SHA-256 differs), so it was deleted. Try again on another network.")
+        os.replace(part, path)
     return path
 
 

@@ -2,7 +2,7 @@
 realtime_app.py - live exercise + posture detection with BlazePose.
 
 Run on your own machine (webcam):
-    pip install mediapipe opencv-python numpy tensorflow
+    pip install mediapipe opencv-python numpy tensorflow "keras>=3.12.3,!=3.13.*,!=3.14.*"
     python realtime_app.py --models_dir ./outputs
 Test on a video file instead of a webcam:
     python realtime_app.py --models_dir ./outputs --video squat.mp4 [--save annotated.mp4] [--no_display]
@@ -262,11 +262,11 @@ class Speaker:
     def _speak_powershell(self, text):
         import subprocess
         rate = max(-10, min(10, round((self.rate - 175) / 15)))
-        safe = text.replace("'", "''")
         cmd = ("Add-Type -AssemblyName System.Speech; "
                "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-               f"$s.Rate = {rate}; $s.Speak('{safe}')")
+               f"$s.Rate = {rate}; $s.Speak($env:FORM_GUARD_TEXT)")      # as data, never as part of the command
         subprocess.run(["powershell", "-NoProfile", "-Command", cmd], check=True,
+                       env={**os.environ, "FORM_GUARD_TEXT": text},
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
     @staticmethod

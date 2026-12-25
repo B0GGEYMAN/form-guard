@@ -138,7 +138,6 @@ SHORT_CUES = {                                   # short phrases are easier to f
     "Keep hips in line - do not sag or pike": "Keep hips in line",
     "Come up higher - curl your torso toward your knees": "Come up higher",
     "Pull higher - chin over the bar": "Pull higher",
-    "Lower fully between reps (arms nearly straight)": "Lower fully",
 }
 
 
@@ -149,10 +148,9 @@ def short_cue(msg):
 class MidRepMonitor:
     """Speaks a correction DURING the rep instead of only after it.
       * 'instant' faults (leaning too far, hips sagging) -> as soon as they persist for a few frames
-      * 'must-reach' faults (not deep enough, not high enough) -> at the turning point (bottom/top of the rep)
+      * 'must-reach' faults (not deep enough, not high enough) -> on the way back, halfway to the start
     It reads the live rules from engine.tracker.rule, so it always matches the on-screen rep logic
     (including any calibration adjustment). Each message is spoken at most once per rep."""
-    MARGIN = 6.0      # degrees the signal must move back from its extreme to count as 'turning point'
     PERSIST = 3       # frames an instant fault must persist
     MIN_GAP = 1.5     # seconds between two mid-rep cues
     ALPHA = 0.4       # same smoothing as core.RepTracker
@@ -202,7 +200,8 @@ class MidRepMonitor:
             self.extreme_hit = True
             self.ext = s if self.ext is None else (min(self.ext, s) if valley else max(self.ext, s))
         if self.extreme_hit and not self.turned and self.ext is not None:
-            if (s > self.ext + self.MARGIN) if valley else (s < self.ext - self.MARGIN):
+            # Halfway back to the start. A smaller move can be a pause before the rest of the rep.
+            if (s > (self.ext + high) / 2) if valley else (s < (self.ext + low) / 2):
                 self.turned = True
 
         cands = []

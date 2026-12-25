@@ -12,3 +12,10 @@ sessions/
 *.keras
 *.task
 *.zip
+# Recordings of people
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.avi
+*.mkv

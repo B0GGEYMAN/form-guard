@@ -224,3 +224,71 @@ def test_calibration_needs_a_still_person_and_shifts_the_lean_limit():
     rule = extras.make_rule_adjuster(calibration.baseline)(core.EXERCISE_RULES["squat"])
     assert rule["checks"][1][3] == pytest.approx(69, abs=0.1)
     assert core.EXERCISE_RULES["squat"]["checks"][1][3] == 60
+
+
+# --- every form check can fail -------------------------------------------------------------
+
+def movement(exercise, angles, posture=0.0):
+    """Feature vectors in which the counted joint follows `angles` and every other angle stays at `posture`."""
+    signal_name = core.EXERCISE_RULES[exercise]["signal"]
+    columns = [i for i, n in enumerate(core.FEATURE_NAMES)
+               if n == signal_name or n.endswith(signal_name.replace("_avg", "_angle"))]
+    for angle in angles:
+        vector = np.full(core.N_FEATURES, float(posture))
+        vector[columns] = angle
+        yield vector
+
+
+@pytest.mark.parametrize("exercise", core.EXERCISE_RULES)
+def test_every_form_check_can_pass_and_can_fail(exercise):
+    """A check that asks for no more than what counts as a rep would never speak."""
+    rule, feedback = core.EXERCISE_RULES[exercise], []
+    rest, middle = (175, rule["low"]) if rule["mode"] == "valley" else (0, rule["high"])
+    wave = 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(121) / 60)
+    for turn in np.linspace(middle - 30, middle + 30, 61):
+        for posture in (0, 30, 90, 178):
+            tracker = core.RepTracker(exercise)
+            feedback += [tracker.last_feedback for vector in movement(exercise, rest + (turn - rest) * wave, posture)
+                         if tracker.update(vector)]
+    assert [] in feedback, "no rep is ever good enough"
+    assert set().union(*feedback) == {check[-1] for check in rule["checks"]}
+
+
+@pytest.mark.parametrize("path, spoken", [
+    ([170, 78, 78, 88, 88, 48, 170], []),                    # stalls halfway and then finishes: a good rep
+    ([170, 78, 78, 170], ["Curl all the way up"]),           # gives up at the same place
+])
+def test_a_pause_on_the_way_up_is_not_called_a_shallow_rep(path, spoken):
+    from types import SimpleNamespace
+    said, tracker = [], core.RepTracker("bicep_curl")
+    monitor = extras.MidRepMonitor(SimpleNamespace(say=lambda text, kind: said.append(text)))
+    angles = np.interp(np.arange(0, len(path) - 1, 0.1), range(len(path)), path)
+    for i, vector in enumerate(movement("bicep_curl", angles)):
+        tracker.update(vector)
+        monitor.update(vector, SimpleNamespace(tracker=tracker), t=i / core.TARGET_FPS)
+    assert said == spoken
+
+
+# --- downloads and speech ------------------------------------------------------------------
+
+def test_a_changed_pose_model_is_refused(monkeypatch, tmp_path):
+    import urllib.request
+    monkeypatch.setattr(urllib.request, "urlretrieve", lambda url, path: Path(path).write_bytes(b"not the model"))
+    with pytest.raises(RuntimeError, match="SHA-256") as error:
+        core.ensure_pose_model("heavy", cache_dir=tmp_path)
+    assert "manually" not in str(error.value)                # that advice would lead around the check
+    assert list(tmp_path.iterdir()) == []
+    (tmp_path / "pose_landmarker_heavy.task").write_bytes(b"swapped later")
+    with pytest.raises(RuntimeError, match="SHA-256"):
+        core.ensure_pose_model("heavy", cache_dir=tmp_path)
+
+
+def test_spoken_text_is_never_part_of_a_command(monkeypatch):
+    import subprocess
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda command, **options: calls.append((command, options)))
+    text = "squat\u2019); Remove-Item x; (\u2019"  # PowerShell also ends a string at a curly quote
+    app.Speaker(enabled=False)._speak_powershell(text)
+    command, options = calls[0]
+    assert not any("Remove-Item" in part for part in command)
+    assert options["env"]["FORM_GUARD_TEXT"] == text

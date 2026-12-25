@@ -4,4 +4,6 @@ numpy
 pandas
 scikit-learn
 tensorflow
+# Older versions can run code from a crafted model file. 3.13 and 3.14 did not get all fixes.
+keras>=3.12.3,!=3.13.*,!=3.14.*
 pyttsx3

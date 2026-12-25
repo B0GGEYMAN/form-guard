@@ -11,7 +11,7 @@ This is a team project.
 | `realtime_app.py` | The live app: webcam or video in, picture with reps and spoken corrections out. |
 | `extras.py` | Smoothing, calibration, voice cues during a rep, and the session log. |
 
-> **The trained models are not in this repository.** Train them with the notebook first, or use the `exercise_coach.zip` it makes. Without them the app only tells you that they are missing.
+> **The trained models are not in this repository.** Train them with the notebook first, or use the `exercise_coach.zip` it makes. Without them the app only tells you that they are missing. Load only models that you or your team trained: a model file from somebody else can contain harmful code.
 
 ## How it works
 
@@ -77,7 +77,7 @@ The saved outputs come from a run made before the latest code fixes. At the defa
 Section 11 of the notebook creates `exercise_coach.zip` with the trained models and the three Python files. Unzip it on a computer with a webcam and Python 3.10 to 3.12:
 
 ```bash
-pip install mediapipe opencv-python numpy tensorflow pyttsx3
+pip install mediapipe opencv-python numpy tensorflow "keras>=3.12.3,!=3.13.*,!=3.14.*" pyttsx3
 python realtime_app.py --models_dir .
 ```
 
@@ -101,7 +101,9 @@ Other keys: `r` sets the rep counter to zero, `c` calibrates again.
 
 Rep counting and form checks are fixed rules on joint angles, in `EXERCISE_RULES` in `core.py`. `low` and `high` decide what counts as a rep. The `checks` decide whether it was a good one. The angles are starting points and were not measured against a trainer's judgement.
 
-A check on how far you moved can only fail if it asks for more than `low` or `high` does. Six checks ask for the same, so they never speak: "Lower fully between reps" for pull-ups, and one each for bicep curls, shoulder presses, triceps extensions, bent-over rows and side bends. Use recordings of real reps to choose better values.
+A rep counts a little before it is good enough, so that a shallow one is counted and then corrected. If you change a value, keep that gap: a check that asks for no more than `low` or `high` can never fail. The tests catch this. It also means that a half movement counts, such as letting almost straight arms hang between two sets of presses. Use recordings of real reps to choose better values.
+
+A pull-up only counts once the arms are nearly straight again (140 degrees), so there is no separate tip for that. Bent-over rows are meant for both arms at once, because the rules use the average of the two elbows.
 
 ## Tests
 
