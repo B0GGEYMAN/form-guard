@@ -11,7 +11,7 @@ This is a team project.
 | `realtime_app.py` | The live app: webcam or video in, picture with reps and spoken corrections out. |
 | `extras.py` | Smoothing, calibration, voice cues during a rep, and the session log. |
 
-> **The trained models are not in this repository.** Train them with the notebook first, or use the `exercise_coach.zip` it makes. Without them the app only tells you that they are missing.
+> **The trained models are not in this repository.** Train them with the notebook first, or use the `exercise_coach.zip` it makes. Without them the app only tells you that they are missing. Load only models that you or your team trained: a model file from somebody else can contain harmful code.
 
 ## How it works
 
