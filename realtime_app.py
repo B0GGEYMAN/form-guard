@@ -442,8 +442,10 @@ def main():
     cap = cv2.VideoCapture(args.video if args.video else args.camera)
     if not cap.isOpened():
         raise SystemExit("Could not open the video source.")
-    src_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    writer, frame_idx, t0, fps_t, fps = None, 0, time.time(), time.time(), 0.0
+    src_fps = cap.get(cv2.CAP_PROP_FPS)
+    if not np.isfinite(src_fps) or src_fps < 1:                         # some webcams report 0 or -1
+        src_fps = 30.0
+    writer, written, frame_idx, t0, fps_t, fps = None, 0, 0, time.time(), time.time(), 0.0
 
     while True:
         ok, frame = cap.read()
@@ -485,7 +487,9 @@ def main():
             if writer is None:
                 writer = cv2.VideoWriter(args.save, cv2.VideoWriter_fourcc(*"mp4v"), src_fps,
                                          (frame.shape[1], frame.shape[0]))
-            writer.write(frame)
+            while written <= round(t * src_fps):    # a webcam is analysed at a varying rate: keep to the clock
+                writer.write(frame)
+                written += 1
         if not args.no_display:
             cv2.imshow("Exercise & posture coach", frame)
             k = cv2.waitKey(1) & 0xFF
