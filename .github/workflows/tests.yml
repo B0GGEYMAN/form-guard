@@ -16,4 +16,6 @@ jobs:
           cache: pip
       - run: sudo apt-get update && sudo apt-get install -y libegl1 libgles2 # MediaPipe loads both
       - run: pip install -r requirements.txt pytest
+      # Google's files must still be the ones in core.py.
+      - run: python -c "import core; [core.ensure_pose_model(v) for v in core.POSE_MODEL_SHA256]"
       - run: python -m pytest -v -rs tests

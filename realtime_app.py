@@ -2,7 +2,7 @@
 realtime_app.py - live exercise + posture detection with BlazePose.
 
 Run on your own machine (webcam):
-    pip install mediapipe opencv-python numpy tensorflow
+    pip install mediapipe opencv-python numpy tensorflow "keras>=3.12.3,!=3.13.*,!=3.14.*"
     python realtime_app.py --models_dir ./outputs
 Test on a video file instead of a webcam:
     python realtime_app.py --models_dir ./outputs --video squat.mp4 [--save annotated.mp4] [--no_display]

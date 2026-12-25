@@ -275,10 +275,11 @@ EXERCISE_RULES = {
         ("elbow_avg", "max", ">=", 150, "Extend your arms fully overhead"),
     ]),
     "bent_over_row": dict(signal="elbow_avg", mode="valley", low=115, high=150, checks=[
+        # Both arms together: the angle is the average, so a one-arm row looks like a shallow one.
         ("elbow_avg", "min", "<=", 100, "Pull the weight higher toward your torso"),
         ("trunk_incline", "min", ">=", 25, "Hinge forward at the hips - keep your back flat"),
     ]),
-    "side_bend": dict(signal="trunk_incline", mode="peak", low=8, high=14, checks=[
+    "side_bend": dict(signal="trunk_incline", mode="peak", low=8, high=16, checks=[
         ("trunk_incline", "max", ">=", 18, "Bend further to the side"),
     ]),
 }
@@ -383,16 +384,18 @@ def ensure_pose_model(variant="full", cache_dir=None):
     if not os.path.exists(path) or not is_known(path):
         url = POSE_MODEL_URL.format(v=variant)
         print(f"Downloading BlazePose model ({variant}) ...")
+        part = f"{path}.{os.getpid()}.part"                      # two apps may start at the same time
         try:
-            urllib.request.urlretrieve(url, path + ".part")
-            if not is_known(path + ".part"):
-                os.remove(path + ".part")
-                raise ValueError("its SHA-256 is not the expected one")
-            os.replace(path + ".part", path)
+            urllib.request.urlretrieve(url, part)
         except Exception as e:                                   # pragma: no cover
             raise RuntimeError(
                 f"Could not download the BlazePose model from {url}\n"
                 f"({e}). Download it manually and pass its path via model_path=.") from e
+        if not is_known(part):
+            os.remove(part)
+            raise RuntimeError(f"The BlazePose model from {url} is not the file this app was tested with "
+                               "(its SHA-256 differs), so it was deleted. Try again on another network.")
+        os.replace(part, path)
     return path
 
 
