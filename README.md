@@ -4,7 +4,14 @@ A webcam exercise coach. BlazePose finds the body in each frame, 18 features des
 
 This is a team project.
 
-> **Not complete yet.** This repository holds the training notebook with its results. The notebook imports `core.py` (feature code), and the live app is `realtime_app.py`. Neither file has been added yet, so nothing here runs without them.
+| File | What it does |
+|---|---|
+| `form_guard_training.ipynb` | Trains the two models in Google Colab. Holds the results of the last run. |
+| `core.py` | Turns pose landmarks into features, counts reps and checks form. Used by the notebook and the app, so both see the same features. |
+| `realtime_app.py` | The live app: webcam or video in, picture with reps and spoken corrections out. |
+| `extras.py` | Smoothing, calibration, voice cues during a rep, and the session log. |
+
+> **The trained models are not in this repository.** Train them with the notebook first, or use the `exercise_coach.zip` it makes. Without them the app only tells you that they are missing.
 
 ## How it works
 
@@ -52,10 +59,10 @@ The three weakest exercises appear only in the smaller dataset, so they have the
 
 The notebook is written for Google Colab with a GPU.
 
-1. In Google Drive, create `MyDrive/exercise_project/` and put in it `core.py`, `realtime_app.py`, `landmarks.csv`, `labels.csv` and the extracted Mendeley dataset. Keep the dataset folder's own name, because the notebook looks for a folder that starts with `A Multi-View Raw Video Dataset`.
+1. In Google Drive, create `MyDrive/exercise_project/` and put in it `core.py`, `realtime_app.py`, `extras.py`, `landmarks.csv`, `labels.csv` and the extracted Mendeley dataset. Keep the dataset folder's own name, because the notebook looks for a folder that starts with `A Multi-View Raw Video Dataset`.
 2. Open `form_guard_training.ipynb` in Colab and choose a GPU runtime.
 3. Change settings in section 2 only.
-4. Choose *Run all*. If `core.py` or `realtime_app.py` is not in Drive, section 2 asks for it.
+4. Choose *Run all*. If one of the three Python files is not in Drive, section 2 asks for it.
 
 Reading poses from the videos is the slow part. The results are saved to Drive, so a disconnected session can carry on where it stopped.
 
@@ -67,18 +74,49 @@ The saved outputs come from a run made before the latest code fixes. At the defa
 
 ## Run the live app
 
-Section 11 of the notebook creates `exercise_coach.zip` with the trained models and both Python files. Unzip it on a computer with a webcam and Python 3.10 to 3.12:
+Section 11 of the notebook creates `exercise_coach.zip` with the trained models and the three Python files. Unzip it on a computer with a webcam and Python 3.10 to 3.12:
 
 ```bash
-pip install mediapipe opencv-python numpy tensorflow
+pip install mediapipe opencv-python numpy tensorflow pyttsx3
 python realtime_app.py --models_dir .
 ```
 
-Add `--video clip.mp4` to try it on a recording.
+1. **Calibrate.** Stand straight with your whole body in the picture and hold still for about 3 seconds. This measures your normal posture, so that a tilted camera is not taken for leaning. It gives up after 30 seconds and uses the standard limits.
+2. **Exercise.** The app recognises sit-ups, push-ups, pull-ups and squats. It counts reps, speaks a correction during or after a rep, and shows the same on screen.
+3. **Stop** with `q`. A summary is printed and saved in `sessions/` as JSON and CSV.
+
+Other keys: `r` sets the rep counter to zero, `c` calibrates again.
+
+| Option | Effect |
+|---|---|
+| `--video clip.mp4` | Analyse a recording. It is not calibrated. |
+| `--save out.mp4` | Save the video with the overlay |
+| `--exercises all` | Recognise all 10 exercises, or give a list such as `squat,push_up` |
+| `--pose_variant full` | A faster pose model for slow computers. The exercise model was trained with `heavy`, so expect more mistakes. |
+| `--no_sound`, `--no_calibrate`, `--no_log` | Turn a part off |
+
+`python realtime_app.py --help` lists the rest.
+
+### Tuning the rules
+
+Rep counting and form checks are fixed rules on joint angles, in `EXERCISE_RULES` in `core.py`. `low` and `high` decide what counts as a rep. The `checks` decide whether it was a good one. The angles are starting points and were not measured against a trainer's judgement.
+
+A check on how far you moved can only fail if it asks for more than `low` or `high` does. Six checks ask for the same, so they never speak: "Lower fully between reps" for pull-ups, and one each for bicep curls, shoulder presses, triceps extensions, bent-over rows and side bends. Use recordings of real reps to choose better values.
+
+## Tests
+
+```bash
+pip install -r requirements.txt pytest
+python -m pytest tests
+```
+
+They run the app on a moving stick figure and check that it works with models built by the notebook's own code. They do not measure how well it recognises real people.
 
 ## Limits
 
 - Scores are per 2-second window, not per workout, and come from recorded clips, not live webcam use.
+- The first rep of an exercise is often not counted, because the app needs about 2 seconds of movement to recognise it.
+- The exercise model expects 15 frames per second. On a computer that manages fewer, its 30 frames cover a longer time than in training. The current rate is shown at the top right.
 - Windows from one clip are very alike, so 23,751 test windows count as far fewer separate examples. Next step: take a majority vote over each clip and score the clips.
 - The scores come from one split of the data with one random seed. The split is random by person or clip and does not balance the exercises. Next step: use `StratifiedGroupKFold` from scikit-learn and train again.
 - Frames with missing pose values are dropped and the rest are joined, so a window can cover more than 2 seconds. Next step: cut windows only inside unbroken runs of frames and train again.
