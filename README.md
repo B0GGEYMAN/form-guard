@@ -59,6 +59,10 @@ The notebook is written for Google Colab with a GPU.
 
 Reading poses from the videos is the slow part. The results are saved to Drive, so a disconnected session can carry on where it stopped.
 
+Each `POSE_VARIANT` has its own folder of saved poses. If `core.py` changes, section 5 stops and tells you which folder to delete, so old and new features are never mixed. It cannot check a folder made before this rule was added. It assumes that folder matches the `core.py` in use the first time you run it.
+
+A video that cannot be read, or in which no pose is found, is left out of that run and tried again on the next one.
+
 ## Run the live app
 
 Section 11 of the notebook creates `exercise_coach.zip` with the trained models and both Python files. Unzip it on a computer with a webcam and Python 3.10 to 3.12:
