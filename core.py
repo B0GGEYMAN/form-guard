@@ -314,6 +314,8 @@ class RepTracker:
         raw = sig[self.rule["signal"]]
         self._ema = raw if self._ema is None else alpha * raw + (1 - alpha) * self._ema
         s, low, high = self._ema, self.rule["low"], self.rule["high"]
+        if not self._extreme_hit and ((s > high) if self.rule["mode"] == "valley" else (s < low)):
+            self._stats = {}             # resting: what happens between reps must not count against the next one
 
         if self.rule["mode"] == "valley":
             if s < low:
